@@ -24,8 +24,11 @@ gem "jwt", "~> 2.8"
 gem "rack-cors", "~> 2.0"
 gem "pundit", "~> 2.0"
 gem "rack-attack", "~> 6.0"
-gem "redis", "~> 5.0"
-gem "sidekiq", "~> 7.0"
+gem "pagy", "~> 9.0"
+
+# Documentação OpenAPI/Swagger da API (ver docs/infra_empresarial.md)
+gem "rswag-api", "~> 2.17"
+gem "rswag-ui", "~> 2.17"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]

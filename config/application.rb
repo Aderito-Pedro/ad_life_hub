@@ -28,10 +28,17 @@ module AdLifeHub
     config.autoload_paths << Rails.root.join("app/services")
     config.eager_load_paths << Rails.root.join("app/services")
 
+    # A app móvel usa um cliente HTTP nativo (não está sujeita a CORS). Este
+    # bloco só é relevante para clientes browser (painel admin, Swagger UI,
+    # ferramentas de desenvolvimento). As origens permitidas vêm de ENV para
+    # nunca aceitarmos "*" com um header sensível (Authorization) exposto.
+    allowed_origins = ENV.fetch("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173")
+      .split(",").map(&:strip).reject(&:blank?)
+
     config.middleware.insert_before 0, Rack::Cors do
       allow do
-        origins "*"
-        resource "*", headers: :any, methods: %i[get post put patch delete options head], expose: ["Authorization"]
+        origins allowed_origins
+        resource "/api/*", headers: :any, methods: %i[get post put patch delete options head], expose: [ "Authorization" ]
       end
     end
   end

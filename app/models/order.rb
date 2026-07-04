@@ -2,6 +2,7 @@ class Order < ApplicationRecord
   belongs_to :user
   has_many :order_items, dependent: :destroy
   has_one :delivery, dependent: :destroy
+  has_one :payment, dependent: :destroy
 
   validates :status, presence: true
   validates :total_amount, numericality: { greater_than_or_equal_to: 0 }
@@ -17,7 +18,8 @@ class Order < ApplicationRecord
   enum :payment_status, {
     unpaid: "unpaid",
     payment_paid: "paid",
-    failed: "failed"
+    failed: "failed",
+    payment_refunded: "refunded"
   }, default: :unpaid
 
   before_validation :set_defaults

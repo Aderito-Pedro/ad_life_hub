@@ -2,20 +2,20 @@
 
 one:
   user: one
-  status: MyString
+  status: pending
   total_amount: 9.99
-  delivery_address: MyText
+  delivery_address: Rua Amílcar Cabral, 12, Luanda
   delivery_fee: 9.99
-  payment_status: MyString
-  payment_method: MyString
-  notes: MyText
+  payment_status: unpaid
+  payment_method: mobile_money
+  notes: Entregar ao fim da tarde
 
 two:
   user: two
-  status: MyString
+  status: paid
   total_amount: 9.99
-  delivery_address: MyText
+  delivery_address: Avenida 4 de Fevereiro, 45, Luanda
   delivery_fee: 9.99
-  payment_status: MyString
-  payment_method: MyString
-  notes: MyText
+  payment_status: paid
+  payment_method: card
+  notes: Entregar na receção

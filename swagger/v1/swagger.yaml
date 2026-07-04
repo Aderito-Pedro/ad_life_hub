@@ -1,0 +1,713 @@
+openapi: 3.0.3
+info:
+  title: LifeHub Angola API
+  description: >
+    API central de negócio da SuperApp LifeHub Angola. Consumida pela
+    aplicação móvel Flutter e pela aplicação administrativa.
+  version: v1
+  contact:
+    name: LifeHub Angola
+servers:
+  - url: /api/v1
+    description: Prefixo relativo (host resolvido pelo ambiente onde a API corre)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Autenticação
+  - name: Sessões
+  - name: Perfil
+  - name: Marketplace
+  - name: Pedidos
+  - name: Pagamentos
+  - name: Webhooks
+  - name: Auditoria
+
+paths:
+  /register:
+    post:
+      tags: [Autenticação]
+      summary: Cria uma conta de cliente
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: object
+                  required: [full_name, email, password, password_confirmation]
+                  properties:
+                    full_name: { type: string }
+                    email: { type: string, format: email }
+                    password: { type: string, format: password, minLength: 8 }
+                    password_confirmation: { type: string, format: password }
+                    phone: { type: string }
+      responses:
+        "201":
+          description: Conta criada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
+  /login:
+    post:
+      tags: [Autenticação]
+      summary: Autentica um utilizador e emite tokens de acesso
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                device_name: { type: string }
+                device_type: { type: string, enum: [ios, android, web] }
+                os_version: { type: string }
+                app_version: { type: string }
+                push_token: { type: string }
+      responses:
+        "200":
+          description: Autenticado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401":
+          description: Credenciais inválidas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Conta inativa, suspensa ou eliminada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /refresh:
+    post:
+      tags: [Autenticação]
+      summary: Roda o par de tokens usando um refresh token válido
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        "200":
+          description: Novo par de tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  refresh_token: { type: string }
+        "401":
+          description: Refresh token inválido ou expirado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /logout:
+    delete:
+      tags: [Autenticação]
+      summary: Termina a sessão do dispositivo actual
+      responses:
+        "200":
+          description: Sessão terminada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+
+  /sessions:
+    get:
+      tags: [Sessões]
+      summary: Lista os dispositivos com sessão activa do utilizador autenticado
+      responses:
+        "200":
+          description: Lista de sessões
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+                    items: { $ref: "#/components/schemas/DeviceSession" }
+
+  /sessions/{id}:
+    delete:
+      tags: [Sessões]
+      summary: Termina remotamente uma sessão de outro dispositivo
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Sessão terminada
+        "404":
+          description: Sessão não encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /me:
+    get:
+      tags: [Perfil]
+      summary: Devolve o perfil do utilizador autenticado
+      responses:
+        "200":
+          description: Perfil actual
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+
+  /profile:
+    patch:
+      tags: [Perfil]
+      summary: Actualiza dados do perfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: object
+                  properties:
+                    full_name: { type: string }
+                    phone: { type: string }
+      responses:
+        "200":
+          description: Perfil actualizado
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
+  /password:
+    put:
+      tags: [Perfil]
+      summary: Altera a palavra-passe e revoga as restantes sessões
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: { type: string, format: password }
+                password: { type: string, format: password, minLength: 8 }
+                password_confirmation: { type: string, format: password }
+      responses:
+        "200":
+          description: Palavra-passe alterada
+        "401":
+          description: Palavra-passe atual incorreta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
+  /categories:
+    get:
+      tags: [Marketplace]
+      summary: Lista categorias activas
+      security: []
+      responses:
+        "200":
+          description: Lista de categorias
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+
+  /products:
+    get:
+      tags: [Marketplace]
+      summary: Lista produtos publicados, com pesquisa, filtro e ordenação
+      security: []
+      parameters:
+        - name: category_id
+          in: query
+          schema: { type: integer }
+        - name: q
+          in: query
+          description: Termo de pesquisa pelo nome do produto
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [created_at, price, name] }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [asc, desc] }
+        - name: page
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de produtos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items: { $ref: "#/components/schemas/Product" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+
+  /favorites:
+    post:
+      tags: [Marketplace]
+      summary: Adiciona um produto aos favoritos do utilizador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id]
+              properties:
+                product_id: { type: integer }
+      responses:
+        "201":
+          description: Favorito criado
+        "422":
+          description: Produto já estava nos favoritos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /cart_items:
+    post:
+      tags: [Marketplace]
+      summary: Adiciona ou actualiza a quantidade de um item no carrinho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id]
+              properties:
+                product_id: { type: integer }
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "201":
+          description: Item no carrinho
+        "422":
+          description: Não foi possível adicionar o item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /orders:
+    get:
+      tags: [Pedidos]
+      summary: Lista os pedidos do utilizador (ou todos, para staff)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de pedidos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders:
+                    type: array
+                    items: { $ref: "#/components/schemas/Order" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+    post:
+      tags: [Pedidos]
+      summary: Cria um pedido a partir do carrinho actual
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_address: { type: string }
+      responses:
+        "201":
+          description: Pedido criado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  order: { $ref: "#/components/schemas/Order" }
+        "422":
+          description: Carrinho vazio ou stock insuficiente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /orders/{id}:
+    get:
+      tags: [Pedidos]
+      summary: Consulta um pedido
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Pedido encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order: { $ref: "#/components/schemas/Order" }
+        "403":
+          description: Sem permissão para ver este pedido
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Pedido não encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /orders/{order_id}/payment:
+    post:
+      tags: [Pagamentos]
+      summary: Inicia (ou reinicia após falha) o pagamento de um pedido
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "201":
+          description: Pagamento iniciado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment: { $ref: "#/components/schemas/Payment" }
+                  redirect_url: { type: string }
+        "409":
+          description: Já existe um pagamento em curso ou aprovado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    get:
+      tags: [Pagamentos]
+      summary: Consulta o estado do pagamento de um pedido, com histórico
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Estado do pagamento
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment: { $ref: "#/components/schemas/Payment" }
+        "404":
+          description: Nenhum pagamento encontrado para este pedido
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /payments/{id}/refund:
+    post:
+      tags: [Pagamentos]
+      summary: Reembolsa um pagamento aprovado (apenas staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        "201":
+          description: Reembolso processado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  refund: { $ref: "#/components/schemas/Refund" }
+                  payment: { $ref: "#/components/schemas/Payment" }
+        "403":
+          description: Sem permissão (apenas staff)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: Pagamento não é reembolsável
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /webhooks/payments/{provider}:
+    post:
+      tags: [Webhooks]
+      summary: Callback assinado do gateway de pagamento (uso interno do gateway)
+      description: >
+        Endpoint público protegido por assinatura HMAC no cabeçalho
+        X-Payment-Signature — não requer JWT. Nunca deve ser chamado
+        directamente pelas aplicações cliente.
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, example: mock_gateway }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reference: { type: string }
+                status: { type: string, enum: [approved, failed] }
+      responses:
+        "200":
+          description: Callback processado
+        "401":
+          description: Assinatura inválida
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /audit_logs:
+    get:
+      tags: [Auditoria]
+      summary: Lista o registo de auditoria (apenas staff)
+      parameters:
+        - name: event
+          in: query
+          description: Filtra pelo tipo de evento (ex. auth.login, payments.approved)
+          schema: { type: string }
+        - name: user_id
+          in: query
+          schema: { type: integer }
+        - name: page
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de eventos de auditoria
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  audit_logs:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditLog" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+        "403":
+          description: Sem permissão (apenas staff)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token JWT emitido em /login, /register ou /refresh.
+
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        full_name: { type: string }
+        email: { type: string }
+        role:
+          type: string
+          enum: [customer, operator, supervisor, admin, partner, service_provider]
+        phone: { type: string }
+        status:
+          type: string
+          enum: [active, suspended, blocked, deleted]
+        created_at: { type: string, format: date-time }
+
+    DeviceSession:
+      type: object
+      properties:
+        id: { type: integer }
+        device_name: { type: string }
+        device_type: { type: string }
+        os_version: { type: string }
+        app_version: { type: string }
+        current: { type: boolean }
+        last_seen_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string }
+
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: string }
+        price: { type: number, format: decimal }
+        category_id: { type: integer }
+        stock_quantity: { type: integer }
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        count: { type: integer }
+        pages: { type: integer }
+
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        status:
+          type: string
+          enum: [pending, paid, shipped, delivered, cancelled]
+        payment_status:
+          type: string
+          enum: [unpaid, paid, failed, refunded]
+        total_amount: { type: number, format: decimal }
+        delivery_fee: { type: number, format: decimal }
+        delivery_address: { type: string }
+        created_at: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: { type: integer }
+              quantity: { type: integer }
+              subtotal: { type: number, format: decimal }
+
+    Payment:
+      type: object
+      properties:
+        id: { type: integer }
+        order_id: { type: integer }
+        provider: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, failed, refunded]
+        gateway_reference: { type: string }
+        amount: { type: number, format: decimal }
+        currency: { type: string, example: AOA }
+        approved_at: { type: string, format: date-time, nullable: true }
+        transactions:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentTransaction" }
+
+    PaymentTransaction:
+      type: object
+      properties:
+        id: { type: integer }
+        reference: { type: string }
+        status: { type: string, enum: [pending, approved, failed] }
+        amount: { type: number, format: decimal }
+        created_at: { type: string, format: date-time }
+
+    Refund:
+      type: object
+      properties:
+        id: { type: integer }
+        payment_id: { type: integer }
+        amount: { type: number, format: decimal }
+        status: { type: string, enum: [completed, failed] }
+        reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    AuditLog:
+      type: object
+      properties:
+        id: { type: integer }
+        action: { type: string, example: payments.approved }
+        user_id: { type: integer, nullable: true }
+        auditable_type: { type: string, nullable: true }
+        auditable_id: { type: integer, nullable: true }
+        metadata: { type: object }
+        ip_address: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      properties:
+        message: { type: string }
+        user: { $ref: "#/components/schemas/User" }
+        token: { type: string }
+        refresh_token: { type: string }
+
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+
+    ErrorsResponse:
+      type: object
+      properties:
+        errors:
+          type: array
+          items: { type: string }

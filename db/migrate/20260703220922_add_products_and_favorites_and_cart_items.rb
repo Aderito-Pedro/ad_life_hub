@@ -25,7 +25,7 @@ class AddProductsAndFavoritesAndCartItems < ActiveRecord::Migration[8.1]
         t.timestamps
       end
 
-      add_index :favorites, [:user_id, :product_id], unique: true
+      add_index :favorites, [ :user_id, :product_id ], unique: true
     end
 
     unless table_exists?(:cart_items)
@@ -36,7 +36,7 @@ class AddProductsAndFavoritesAndCartItems < ActiveRecord::Migration[8.1]
         t.timestamps
       end
 
-      add_index :cart_items, [:user_id, :product_id], unique: true
+      add_index :cart_items, [ :user_id, :product_id ], unique: true
     end
   end
 

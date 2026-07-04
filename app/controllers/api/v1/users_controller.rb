@@ -20,6 +20,8 @@ module Api
       def change_password
         if current_user.authenticate(params[:current_password])
           if current_user.update(password: params[:password], password_confirmation: params[:password_confirmation])
+            current_user.device_sessions.where.not(id: current_device_session.id).where(revoked_at: nil).find_each(&:revoke!)
+            Audit::RecordEvent.call(action: "auth.password_changed", user: current_user, request: request)
             render json: { message: "Palavra-passe alterada com sucesso" }, status: :ok
           else
             render json: { errors: current_user.errors.full_messages }, status: :unprocessable_entity

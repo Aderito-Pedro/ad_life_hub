@@ -16,8 +16,8 @@ default: &default
   adapter: postgresql
   encoding: unicode
   host: localhost
-  username: postgres
-  password: "q1w2e3r4t5"
+  username: <%= ENV.fetch("POSTGRES_USER", "postgres") %>
+  password: "<%= ENV.fetch('POSTGRES_PASSWORD', '@lpha') %>"
   pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
   timeout: 5000
   # For details on connection pooling, see Rails configuration guide

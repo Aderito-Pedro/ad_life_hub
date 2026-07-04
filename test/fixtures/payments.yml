@@ -2,18 +2,18 @@
 
 one:
   order: one
-  provider: MyString
-  status: MyString
-  gateway_reference: MyString
+  provider: mock_gateway
+  status: pending
+  gateway_reference: PAY-FIXTURE-0001
   amount: 9.99
-  currency: MyString
-  metadata: MyText
+  currency: AOA
+  metadata: "{}"
 
 two:
   order: two
-  provider: MyString
-  status: MyString
-  gateway_reference: MyString
+  provider: mock_gateway
+  status: approved
+  gateway_reference: PAY-FIXTURE-0002
   amount: 9.99
-  currency: MyString
-  metadata: MyText
+  currency: AOA
+  metadata: "{}"

@@ -2,14 +2,14 @@
 
 one:
   order: one
-  status: MyString
-  tracking_code: MyString
+  status: pending
+  tracking_code: DLV-FIXTURE-0001
   delivery_date: 2026-07-03
-  courier_name: MyString
+  courier_name: Correios de Angola
 
 two:
   order: two
-  status: MyString
-  tracking_code: MyString
+  status: shipped
+  tracking_code: DLV-FIXTURE-0002
   delivery_date: 2026-07-03
-  courier_name: MyString
+  courier_name: Correios de Angola

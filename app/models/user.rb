@@ -14,6 +14,15 @@ class User < ApplicationRecord
     service_provider: "service_provider"
   }, default: :customer
 
+  enum :status, {
+    active: "active",
+    suspended: "suspended",
+    blocked: "blocked",
+    deleted: "deleted"
+  }, default: :active, prefix: true
+
+  STAFF_ROLES = %w[admin supervisor operator].freeze
+
   validates :email, presence: true, uniqueness: { case_sensitive: false }, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :full_name, presence: true, length: { minimum: 2, maximum: 120 }
   validates :password, length: { minimum: 8 }, allow_nil: true
@@ -21,6 +30,14 @@ class User < ApplicationRecord
   validates :role, presence: true
 
   before_validation :normalize_email
+
+  def usable?
+    status_active? && deleted_at.nil?
+  end
+
+  def staff?
+    STAFF_ROLES.include?(role)
+  end
 
   private
 
