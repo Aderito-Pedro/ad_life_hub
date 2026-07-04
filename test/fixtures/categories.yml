@@ -1,0 +1,13 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  name: Fixture Category One
+  slug: fixture-category-one
+  description: MyText
+  active: true
+
+two:
+  name: Fixture Category Two
+  slug: fixture-category-two
+  description: MyText
+  active: true

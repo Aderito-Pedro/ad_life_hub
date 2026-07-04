@@ -1,0 +1,27 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  user: one
+  device_name: MyString
+  device_type: MyString
+  os_version: MyString
+  app_version: MyString
+  ip_address: MyString
+  user_agent: MyText
+  push_token: MyString
+  active: false
+  last_seen_at: 2026-07-03 22:59:45
+  push_enabled: false
+
+two:
+  user: two
+  device_name: MyString
+  device_type: MyString
+  os_version: MyString
+  app_version: MyString
+  ip_address: MyString
+  user_agent: MyText
+  push_token: MyString
+  active: false
+  last_seen_at: 2026-07-03 22:59:45
+  push_enabled: false

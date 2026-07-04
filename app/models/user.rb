@@ -1,0 +1,30 @@
+class User < ApplicationRecord
+  has_secure_password
+  has_many :device_sessions, dependent: :destroy
+  has_many :favorites, dependent: :destroy
+  has_many :cart_items, dependent: :destroy
+  has_many :orders, dependent: :destroy
+
+  enum :role, {
+    customer: "customer",
+    operator: "operator",
+    supervisor: "supervisor",
+    admin: "admin",
+    partner: "partner",
+    service_provider: "service_provider"
+  }, default: :customer
+
+  validates :email, presence: true, uniqueness: { case_sensitive: false }, format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates :full_name, presence: true, length: { minimum: 2, maximum: 120 }
+  validates :password, length: { minimum: 8 }, allow_nil: true
+  validates :password_confirmation, presence: true, if: -> { password.present? }
+  validates :role, presence: true
+
+  before_validation :normalize_email
+
+  private
+
+  def normalize_email
+    self.email = email.to_s.strip.downcase if email.present?
+  end
+end
