@@ -25,7 +25,7 @@ gem "rack-cors", "~> 2.0"
 gem "pundit", "~> 2.0"
 gem "rack-attack", "~> 6.0"
 gem "redis", "~> 5.0"
-gem "sidekiq", "~> 7.0"
+gem "sidekiq", "~> 8.1"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
