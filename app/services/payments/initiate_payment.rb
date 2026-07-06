@@ -2,22 +2,27 @@ module Payments
   class InitiatePayment
     class PaymentInProgressError < StandardError; end
 
-    def self.call(order:, gateway: Gateways::Resolver.default)
-      new(order: order, gateway: gateway).call
+    def self.call(payable:, gateway: Gateways::Resolver.default)
+      new(payable: payable, gateway: gateway).call
     end
 
-    def initialize(order:, gateway:)
-      @order = order
+    def initialize(payable:, gateway:)
+      @payable = payable
       @gateway = gateway
     end
 
     def call
-      payment = order.payment || order.build_payment
+      payment = payable.payment || payable.build_payment
       guard_retry!(payment)
 
-      reference = "PAY-#{order.id}-#{SecureRandom.hex(4)}"
-      amount = order.total_amount
-      result = gateway.initiate(reference: reference, amount: amount, currency: "AOA", metadata: { order_id: order.id })
+      reference = "PAY-#{payable.class.name.upcase}-#{payable.id}-#{SecureRandom.hex(4)}"
+      amount = payable.payment_amount
+      result = gateway.initiate(
+        reference: reference,
+        amount: amount,
+        currency: "AOA",
+        metadata: { payable_type: payable.class.name, payable_id: payable.id }
+      )
 
       transaction = nil
       ActiveRecord::Base.transaction do
@@ -45,7 +50,7 @@ module Payments
 
     private
 
-    attr_reader :order, :gateway
+    attr_reader :payable, :gateway
 
     # RN04: uma tentativa falhada pode ser repetida; RN08: uma tentativa em
     # curso (pending) não pode ser duplicada; um pagamento aprovado ou

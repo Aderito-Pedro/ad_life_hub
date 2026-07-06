@@ -8,7 +8,7 @@ module Payments
       @order = @customer.orders.create!(status: "pending", payment_status: "unpaid", total_amount: 15_000, delivery_fee: 1_500, delivery_address: "Rua Teste 123")
 
       gateway = Gateways::MockGateway.new
-      initiation = InitiatePayment.call(order: @order, gateway: gateway)
+      initiation = InitiatePayment.call(payable: @order, gateway: gateway)
       body, signature = gateway.sign(reference: initiation[:transaction].reference, status: "approved")
       ConfirmPayment.call(provider: "mock_gateway", raw_body: body, signature: signature)
 

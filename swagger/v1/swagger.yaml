@@ -23,6 +23,7 @@ tags:
   - name: Pagamentos
   - name: Webhooks
   - name: Auditoria
+  - name: Admin
 
 paths:
   /register:
@@ -187,7 +188,7 @@ paths:
   /profile:
     patch:
       tags: [Perfil]
-      summary: Actualiza dados do perfil
+      summary: Actualiza dados do perfil, incluindo a foto
       requestBody:
         required: true
         content:
@@ -200,6 +201,16 @@ paths:
                   properties:
                     full_name: { type: string }
                     phone: { type: string }
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                user[full_name]: { type: string }
+                user[phone]: { type: string }
+                user[avatar]:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG ou WEBP até 5MB
       responses:
         "200":
           description: Perfil actualizado
@@ -290,7 +301,46 @@ paths:
                     items: { $ref: "#/components/schemas/Product" }
                   meta: { $ref: "#/components/schemas/PaginationMeta" }
 
+  /products/{id}:
+    get:
+      tags: [Marketplace]
+      summary: Detalhe de um produto publicado
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Produto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product: { $ref: "#/components/schemas/Product" }
+        "404":
+          description: Produto não encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
   /favorites:
+    get:
+      tags: [Marketplace]
+      summary: Lista os favoritos do utilizador autenticado
+      responses:
+        "200":
+          description: Lista de favoritos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  favorites:
+                    type: array
+                    items: { $ref: "#/components/schemas/Favorite" }
     post:
       tags: [Marketplace]
       summary: Adiciona um produto aos favoritos do utilizador
@@ -312,7 +362,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
 
+  /favorites/{id}:
+    delete:
+      tags: [Marketplace]
+      summary: Remove um favorito do utilizador autenticado
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Favorito removido
+        "404":
+          description: Favorito não encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
   /cart_items:
+    get:
+      tags: [Marketplace]
+      summary: Lista os itens no carrinho do utilizador autenticado
+      responses:
+        "200":
+          description: Itens do carrinho
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/CartItem" }
     post:
       tags: [Marketplace]
       summary: Adiciona ou actualiza a quantidade de um item no carrinho
@@ -331,6 +413,60 @@ paths:
           description: Item no carrinho
         "422":
           description: Não foi possível adicionar o item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /cart_items/{id}:
+    patch:
+      tags: [Marketplace]
+      summary: Actualiza a quantidade de um item do carrinho
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Item actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item: { $ref: "#/components/schemas/CartItem" }
+        "404":
+          description: Item não encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: Quantidade inválida
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    delete:
+      tags: [Marketplace]
+      summary: Remove um item do carrinho
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Item removido
+        "404":
+          description: Item não encontrado
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -519,6 +655,411 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
 
+  /service_categories:
+    get:
+      tags: [Serviços]
+      summary: Lista categorias de serviços activas
+      security: []
+      responses:
+        "200":
+          description: Lista de categorias
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: { $ref: "#/components/schemas/ServiceCategory" }
+
+  /service_provider_profiles:
+    get:
+      tags: [Serviços]
+      summary: Lista prestadores aprovados, opcionalmente filtrados por categoria
+      security: []
+      parameters:
+        - name: category_id
+          in: query
+          schema: { type: integer }
+        - name: page
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de prestadores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items: { $ref: "#/components/schemas/ServiceProviderProfileSummary" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+    post:
+      tags: [Serviços]
+      summary: Candidata o utilizador autenticado a prestador de serviços
+      description: >
+        Auto-registo — o perfil fica com status pending_review até a equipa
+        aprovar (ver /admin/service_provider_profiles). O role do utilizador
+        só muda para service_provider nesse momento.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service_provider_profile:
+                  type: object
+                  properties:
+                    bio: { type: string }
+                    city: { type: string }
+                    base_price: { type: number, format: decimal }
+                    service_category_ids:
+                      type: array
+                      items: { type: integer }
+      responses:
+        "201":
+          description: Candidatura criada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider: { $ref: "#/components/schemas/ServiceProviderProfile" }
+        "422":
+          description: Já tem uma candidatura, ou dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /service_provider_profile:
+    get:
+      tags: [Serviços]
+      summary: Devolve a candidatura/perfil de prestador do utilizador autenticado
+      responses:
+        "200":
+          description: Perfil de prestador
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider: { $ref: "#/components/schemas/ServiceProviderProfile" }
+        "404":
+          description: Ainda não tem uma candidatura
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /service_provider_profiles/{id}:
+    get:
+      tags: [Serviços]
+      summary: Detalhe de um prestador (aprovado, ou o próprio/staff)
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Prestador
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider: { $ref: "#/components/schemas/ServiceProviderProfile" }
+        "403":
+          description: Perfil ainda não aprovado e não é o dono
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    patch:
+      tags: [Serviços]
+      summary: Actualiza o próprio perfil de prestador (bio, cidade, preço, categorias)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Perfil actualizado
+        "403":
+          description: Não é o dono do perfil
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /service_provider_profiles/{service_provider_profile_id}/reviews:
+    get:
+      tags: [Serviços]
+      summary: Lista as avaliações públicas de um prestador
+      security: []
+      parameters:
+        - name: service_provider_profile_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de avaliações
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reviews:
+                    type: array
+                    items: { $ref: "#/components/schemas/Review" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+
+  /service_requests:
+    get:
+      tags: [Serviços]
+      summary: Lista as solicitações do utilizador (como cliente ou como prestador)
+      responses:
+        "200":
+          description: Lista paginada de solicitações
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service_requests:
+                    type: array
+                    items: { $ref: "#/components/schemas/ServiceRequest" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+    post:
+      tags: [Serviços]
+      summary: Cria uma solicitação de serviço a um prestador aprovado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_provider_profile_id, service_category_id, description, address, scheduled_at]
+              properties:
+                service_provider_profile_id: { type: integer }
+                service_category_id: { type: integer }
+                description: { type: string }
+                address: { type: string }
+                scheduled_at: { type: string, format: date-time }
+      responses:
+        "201":
+          description: Solicitação criada (status pending)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service_request: { $ref: "#/components/schemas/ServiceRequest" }
+        "404":
+          description: Prestador não encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /service_requests/{id}:
+    get:
+      tags: [Serviços]
+      summary: Detalhe de uma solicitação (cliente, prestador visado, ou staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Solicitação
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service_request: { $ref: "#/components/schemas/ServiceRequest" }
+
+  /service_requests/{id}/confirm:
+    post:
+      tags: [Serviços]
+      summary: O prestador aceita uma solicitação pendente, indicando o preço
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quoted_price]
+              properties:
+                quoted_price: { type: number, format: decimal }
+      responses:
+        "200":
+          description: Solicitação confirmada
+        "422":
+          description: Só é possível confirmar uma solicitação pendente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /service_requests/{id}/reject:
+    post:
+      tags: [Serviços]
+      summary: O prestador recusa uma solicitação pendente
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Solicitação recusada
+
+  /service_requests/{id}/start:
+    post:
+      tags: [Serviços]
+      summary: O prestador marca uma solicitação confirmada como em curso
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Solicitação em curso
+
+  /service_requests/{id}/complete:
+    post:
+      tags: [Serviços]
+      summary: O prestador marca uma solicitação em curso como concluída
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Solicitação concluída
+
+  /service_requests/{id}/cancel:
+    post:
+      tags: [Serviços]
+      summary: O cliente cancela uma solicitação pendente ou confirmada
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Solicitação cancelada
+        "403":
+          description: Já não é possível cancelar (em curso ou concluída)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /service_requests/{service_request_id}/payment:
+    post:
+      tags: [Serviços, Pagamentos]
+      summary: Inicia o pagamento de uma solicitação confirmada
+      parameters:
+        - name: service_request_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "201":
+          description: Pagamento iniciado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment: { $ref: "#/components/schemas/Payment" }
+                  redirect_url: { type: string }
+    get:
+      tags: [Serviços, Pagamentos]
+      summary: Consulta o estado do pagamento de uma solicitação
+      parameters:
+        - name: service_request_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Estado do pagamento
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment: { $ref: "#/components/schemas/Payment" }
+
+  /service_requests/{service_request_id}/review:
+    post:
+      tags: [Serviços]
+      summary: O cliente avalia uma solicitação concluída (uma vez, RN-SERV-04)
+      parameters:
+        - name: service_request_id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string }
+      responses:
+        "201":
+          description: Avaliação criada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  review: { $ref: "#/components/schemas/Review" }
+        "422":
+          description: Ainda não concluída, ou já avaliada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /admin/service_provider_profiles:
+    get:
+      tags: [Admin]
+      summary: Lista candidaturas a prestador (por defeito, pending_review)
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending_review, approved, rejected, suspended] }
+      responses:
+        "200":
+          description: Lista paginada de candidaturas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items: { $ref: "#/components/schemas/ServiceProviderProfile" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+
+  /admin/service_provider_profiles/{id}:
+    patch:
+      tags: [Admin]
+      summary: Aprova ou recusa uma candidatura a prestador
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [approved, rejected] }
+      responses:
+        "200":
+          description: Candidatura atualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider: { $ref: "#/components/schemas/ServiceProviderProfile" }
+
   /audit_logs:
     get:
       tags: [Auditoria]
@@ -552,6 +1093,315 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
 
+  /admin/dashboard:
+    get:
+      tags: [Admin]
+      summary: Estatísticas agregadas para o painel administrativo (apenas staff)
+      responses:
+        "200":
+          description: Agregados de utilizadores, pedidos, pagamentos e auditoria
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardStats" }
+        "403":
+          description: Sem permissão (apenas staff)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Lista utilizadores (apenas staff)
+      parameters:
+        - name: role
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Pesquisa por nome ou email
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de utilizadores
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+        "403":
+          description: Sem permissão (apenas staff)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /admin/users/{id}:
+    get:
+      tags: [Admin]
+      summary: Consulta um utilizador (apenas staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Utilizador encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "403":
+          description: Sem permissão (apenas staff)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    patch:
+      tags: [Admin]
+      summary: Altera role e/ou status de um utilizador
+      description: >
+        Alterar role exige que o autor seja admin e nunca sobre si próprio.
+        Alterar status está disponível a qualquer membro do staff.
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum: [customer, operator, supervisor, admin, partner, service_provider]
+                status:
+                  type: string
+                  enum: [active, suspended, blocked, deleted]
+      responses:
+        "200":
+          description: Utilizador actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/User" }
+        "403":
+          description: Sem permissão para esta alteração
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: Valor de role/status inválido
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /admin/categories:
+    get:
+      tags: [Admin]
+      summary: Lista todas as categorias, incluindo inactivas (apenas staff)
+      responses:
+        "200":
+          description: Lista de categorias
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+    post:
+      tags: [Admin]
+      summary: Cria uma categoria (apenas staff)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category:
+                  type: object
+                  required: [name]
+                  properties:
+                    name: { type: string }
+                    slug: { type: string }
+                    description: { type: string }
+                    active: { type: boolean }
+      responses:
+        "201":
+          description: Categoria criada
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
+  /admin/categories/{id}:
+    get:
+      tags: [Admin]
+      summary: Consulta uma categoria (apenas staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Categoria encontrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  category: { $ref: "#/components/schemas/Category" }
+        "404":
+          description: Categoria não encontrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    patch:
+      tags: [Admin]
+      summary: Actualiza uma categoria (apenas staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    slug: { type: string }
+                    description: { type: string }
+                    active: { type: boolean }
+      responses:
+        "200":
+          description: Categoria actualizada
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
+  /admin/products:
+    get:
+      tags: [Admin]
+      summary: Lista todos os produtos, incluindo não publicados (apenas staff)
+      parameters:
+        - name: category_id
+          in: query
+          schema: { type: integer }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Lista paginada de produtos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items: { $ref: "#/components/schemas/Product" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+    post:
+      tags: [Admin]
+      summary: Cria um produto (apenas staff)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product:
+                  type: object
+                  required: [name, price, category_id]
+                  properties:
+                    name: { type: string }
+                    slug: { type: string }
+                    description: { type: string }
+                    price: { type: number, format: decimal }
+                    category_id: { type: integer }
+                    stock_quantity: { type: integer }
+                    published: { type: boolean }
+                    active: { type: boolean }
+      responses:
+        "201":
+          description: Produto criado
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
+  /admin/products/{id}:
+    get:
+      tags: [Admin]
+      summary: Consulta um produto (apenas staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Produto encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product: { $ref: "#/components/schemas/Product" }
+        "404":
+          description: Produto não encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+    patch:
+      tags: [Admin]
+      summary: Actualiza um produto (apenas staff)
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                product:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    slug: { type: string }
+                    description: { type: string }
+                    price: { type: number, format: decimal }
+                    category_id: { type: integer }
+                    stock_quantity: { type: integer }
+                    published: { type: boolean }
+                    active: { type: boolean }
+      responses:
+        "200":
+          description: Produto actualizado
+        "422":
+          description: Dados inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorsResponse" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -582,6 +1432,7 @@ components:
           type: string
           enum: [active, suspended, blocked, deleted]
         created_at: { type: string, format: date-time }
+        avatar_url: { type: string, nullable: true }
 
     DeviceSession:
       type: object
@@ -613,6 +1464,32 @@ components:
         price: { type: number, format: decimal }
         category_id: { type: integer }
         stock_quantity: { type: integer }
+        image_url: { type: string, nullable: true }
+
+    ProductSummary:
+      type: object
+      properties:
+        name: { type: string }
+        price: { type: number, format: decimal }
+        stock_quantity: { type: integer }
+        image_url: { type: string, nullable: true }
+
+    Favorite:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        product_id: { type: integer }
+        product: { $ref: "#/components/schemas/ProductSummary" }
+
+    CartItem:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        product_id: { type: integer }
+        quantity: { type: integer }
+        product: { $ref: "#/components/schemas/ProductSummary" }
 
     PaginationMeta:
       type: object
@@ -648,7 +1525,8 @@ components:
       type: object
       properties:
         id: { type: integer }
-        order_id: { type: integer }
+        payable_type: { type: string, enum: [Order, ServiceRequest] }
+        payable_id: { type: integer }
         provider: { type: string }
         status:
           type: string
@@ -680,6 +1558,78 @@ components:
         reason: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
 
+    ServiceCategory:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        icon: { type: string, nullable: true }
+
+    ServiceProviderProfileSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        full_name: { type: string }
+        city: { type: string, nullable: true }
+        base_price: { type: number, format: decimal }
+        average_rating: { type: number, format: decimal }
+        reviews_count: { type: integer }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/ServiceCategory" }
+
+    ServiceProviderProfile:
+      allOf:
+        - $ref: "#/components/schemas/ServiceProviderProfileSummary"
+        - type: object
+          properties:
+            bio: { type: string, nullable: true }
+            status:
+              type: string
+              enum: [pending_review, approved, rejected, suspended]
+
+    ServiceRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        status:
+          type: string
+          enum: [pending, confirmed, in_progress, completed, rejected, cancelled]
+        payment_status:
+          type: string
+          enum: [unpaid, paid, failed, refunded]
+        description: { type: string }
+        address: { type: string }
+        scheduled_at: { type: string, format: date-time }
+        quoted_price: { type: number, format: decimal, nullable: true }
+        service_category:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        customer:
+          type: object
+          properties:
+            id: { type: integer }
+            full_name: { type: string }
+        provider:
+          type: object
+          properties:
+            id: { type: integer }
+            user_id: { type: integer }
+            full_name: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Review:
+      type: object
+      properties:
+        id: { type: integer }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        author: { type: string }
+        created_at: { type: string, format: date-time }
+
     AuditLog:
       type: object
       properties:
@@ -691,6 +1641,32 @@ components:
         metadata: { type: object }
         ip_address: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
+
+    DashboardStats:
+      type: object
+      properties:
+        users:
+          type: object
+          properties:
+            total: { type: integer }
+            by_role: { type: object, additionalProperties: { type: integer } }
+        orders:
+          type: object
+          properties:
+            total: { type: integer }
+            by_status: { type: object, additionalProperties: { type: integer } }
+        payments:
+          type: object
+          properties:
+            approved_total: { type: number, format: decimal }
+            pending_count: { type: integer }
+        audit:
+          type: object
+          properties:
+            last_24h_count: { type: integer }
+            recent:
+              type: array
+              items: { $ref: "#/components/schemas/AuditLog" }
 
     AuthResponse:
       type: object

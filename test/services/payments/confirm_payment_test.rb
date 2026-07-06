@@ -6,7 +6,7 @@ module Payments
       @gateway = Gateways::MockGateway.new
       @user = User.create!(full_name: "Marta Dias", email: "marta.confirm@example.com", password: "Secret123!", password_confirmation: "Secret123!")
       @order = @user.orders.create!(status: "pending", payment_status: "unpaid", total_amount: 15_000, delivery_fee: 1_500, delivery_address: "Rua Teste 123")
-      @initiation = InitiatePayment.call(order: @order, gateway: @gateway)
+      @initiation = InitiatePayment.call(payable: @order, gateway: @gateway)
       @reference = @initiation[:transaction].reference
     end
 
@@ -30,7 +30,7 @@ module Payments
       assert_equal "failed", transaction.reload.status
       assert_equal "failed", transaction.payment.reload.status
       assert @order.reload.pending?
-      assert @order.unpaid?
+      assert @order.payment_unpaid?
     end
 
     test "is idempotent when the same terminal webhook is delivered twice" do

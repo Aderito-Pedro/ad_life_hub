@@ -2,7 +2,7 @@ class Order < ApplicationRecord
   belongs_to :user
   has_many :order_items, dependent: :destroy
   has_one :delivery, dependent: :destroy
-  has_one :payment, dependent: :destroy
+  has_one :payment, as: :payable, dependent: :destroy
 
   validates :status, presence: true
   validates :total_amount, numericality: { greater_than_or_equal_to: 0 }
@@ -15,14 +15,46 @@ class Order < ApplicationRecord
     cancelled: "cancelled"
   }, default: :pending
 
+  # `prefix: :payment` evita colidir com os predicados de `status` (que já
+  # tem `paid?`) mantendo os valores da coluna limpos — sem o prefixo, as
+  # chaves tinham de ser renomeadas (`payment_paid`, `payment_refunded`) para
+  # não colidir, mas isso faz o leitor `payment_status` devolver a chave
+  # ("payment_paid") em vez do valor guardado ("paid"), partindo qualquer
+  # cliente (como a app mobile) que espere o valor limpo no JSON.
   enum :payment_status, {
     unpaid: "unpaid",
-    payment_paid: "paid",
+    paid: "paid",
     failed: "failed",
-    payment_refunded: "refunded"
-  }, default: :unpaid
+    refunded: "refunded"
+  }, default: :unpaid, prefix: :payment
 
   before_validation :set_defaults
+
+  # Interface comum a qualquer "payable" (ver Payment#payable), para os
+  # serviços de pagamento não precisarem de saber se estão a lidar com uma
+  # Order ou um ServiceRequest. Métodos normais, não `alias_method` — os
+  # atributos do ActiveRecord (`total_amount`, `user_id`) só existem como
+  # métodos reais depois de gerados em runtime; `alias_method` procura-os
+  # no carregamento da classe e falha.
+  def payment_amount
+    total_amount
+  end
+
+  def billing_user_id
+    user_id
+  end
+
+  def billing_user
+    user
+  end
+
+  def mark_paid!
+    update!(payment_status: "paid", status: (pending? ? "paid" : status))
+  end
+
+  def mark_refunded!
+    update!(payment_status: "refunded")
+  end
 
   private
 

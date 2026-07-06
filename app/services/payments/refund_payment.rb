@@ -29,7 +29,7 @@ module Payments
           gateway_reference: result[:reference]
         )
         payment.update!(status: "refunded")
-        payment.order.update!(payment_status: "refunded")
+        payment.payable.mark_refunded!
       end
 
       refund

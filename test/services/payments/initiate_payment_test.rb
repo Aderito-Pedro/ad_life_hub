@@ -8,7 +8,7 @@ module Payments
     end
 
     test "creates a pending payment and a first transaction" do
-      result = InitiatePayment.call(order: @order)
+      result = InitiatePayment.call(payable: @order)
 
       assert result[:payment].persisted?
       assert_equal "pending", result[:payment].status
@@ -18,30 +18,30 @@ module Payments
     end
 
     test "raises when a transaction is already in progress" do
-      InitiatePayment.call(order: @order)
+      InitiatePayment.call(payable: @order)
 
       assert_raises(InitiatePayment::PaymentInProgressError) do
-        InitiatePayment.call(order: @order)
+        InitiatePayment.call(payable: @order)
       end
     end
 
     test "allows a new attempt after the previous one failed" do
-      first = InitiatePayment.call(order: @order)
+      first = InitiatePayment.call(payable: @order)
       first[:transaction].update!(status: "failed")
       first[:payment].update!(status: "failed")
 
-      second = InitiatePayment.call(order: @order)
+      second = InitiatePayment.call(payable: @order)
 
       assert_equal "pending", second[:payment].reload.status
       assert_equal 2, second[:payment].payment_transactions.count
     end
 
     test "raises when the payment is already approved" do
-      result = InitiatePayment.call(order: @order)
+      result = InitiatePayment.call(payable: @order)
       result[:payment].update!(status: "approved", approved_at: Time.current)
 
       assert_raises(InitiatePayment::PaymentInProgressError) do
-        InitiatePayment.call(order: @order)
+        InitiatePayment.call(payable: @order)
       end
     end
   end

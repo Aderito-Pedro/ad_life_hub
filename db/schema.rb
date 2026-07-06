@@ -10,9 +10,37 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_04_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_06_121639) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.bigint "record_id", null: false
+    t.string "record_type", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.string "content_type"
+    t.datetime "created_at", null: false
+    t.string "filename", null: false
+    t.string "key", null: false
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
 
   create_table "audit_logs", force: :cascade do |t|
     t.string "action", null: false
@@ -143,11 +171,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_04_130000) do
     t.string "currency", default: "AOA", null: false
     t.string "gateway_reference"
     t.text "metadata"
-    t.bigint "order_id", null: false
+    t.bigint "payable_id", null: false
+    t.string "payable_type", null: false
     t.string "provider", default: "gateway", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
-    t.index ["order_id"], name: "index_payments_on_order_id", unique: true
+    t.index ["payable_type", "payable_id"], name: "index_payments_on_payable", unique: true
   end
 
   create_table "products", force: :cascade do |t|
@@ -180,6 +209,72 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_04_130000) do
     t.index ["processed_by_id"], name: "index_refunds_on_processed_by_id"
   end
 
+  create_table "reviews", force: :cascade do |t|
+    t.text "comment"
+    t.datetime "created_at", null: false
+    t.integer "rating", null: false
+    t.bigint "reviewable_id", null: false
+    t.string "reviewable_type", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["reviewable_type", "reviewable_id"], name: "index_reviews_on_reviewable"
+    t.index ["user_id", "reviewable_type", "reviewable_id"], name: "index_reviews_uniqueness", unique: true
+    t.index ["user_id"], name: "index_reviews_on_user_id"
+  end
+
+  create_table "service_categories", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.string "icon"
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_service_categories_on_name", unique: true
+    t.index ["slug"], name: "index_service_categories_on_slug", unique: true
+  end
+
+  create_table "service_provider_categories", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "service_category_id", null: false
+    t.bigint "service_provider_profile_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["service_category_id"], name: "index_provider_categories_on_category_id"
+    t.index ["service_provider_profile_id", "service_category_id"], name: "index_provider_categories_uniqueness", unique: true
+    t.index ["service_provider_profile_id"], name: "index_provider_categories_on_provider_id"
+  end
+
+  create_table "service_provider_profiles", force: :cascade do |t|
+    t.decimal "average_rating", precision: 3, scale: 2, default: "0.0", null: false
+    t.decimal "base_price", precision: 12, scale: 2, default: "0.0", null: false
+    t.text "bio"
+    t.string "city"
+    t.datetime "created_at", null: false
+    t.integer "reviews_count", default: 0, null: false
+    t.string "status", default: "pending_review", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["status"], name: "index_service_provider_profiles_on_status"
+    t.index ["user_id"], name: "index_service_provider_profiles_on_user_id", unique: true
+  end
+
+  create_table "service_requests", force: :cascade do |t|
+    t.text "address", null: false
+    t.datetime "created_at", null: false
+    t.bigint "customer_id", null: false
+    t.text "description", null: false
+    t.string "payment_status", default: "unpaid", null: false
+    t.decimal "quoted_price", precision: 12, scale: 2
+    t.datetime "scheduled_at", null: false
+    t.bigint "service_category_id", null: false
+    t.bigint "service_provider_profile_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.index ["customer_id"], name: "index_service_requests_on_customer_id"
+    t.index ["service_category_id"], name: "index_service_requests_on_service_category_id"
+    t.index ["service_provider_profile_id"], name: "index_service_requests_on_service_provider_profile_id"
+    t.index ["status"], name: "index_service_requests_on_status"
+  end
+
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
@@ -199,6 +294,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_04_130000) do
     t.check_constraint "email::text ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'::text", name: "users_email_format"
   end
 
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "audit_logs", "users"
   add_foreign_key "cart_items", "products"
   add_foreign_key "cart_items", "users"
@@ -210,8 +307,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_04_130000) do
   add_foreign_key "order_items", "products"
   add_foreign_key "orders", "users"
   add_foreign_key "payment_transactions", "payments"
-  add_foreign_key "payments", "orders"
   add_foreign_key "products", "categories"
   add_foreign_key "refunds", "payments"
   add_foreign_key "refunds", "users", column: "processed_by_id"
+  add_foreign_key "reviews", "users"
+  add_foreign_key "service_provider_categories", "service_categories"
+  add_foreign_key "service_provider_categories", "service_provider_profiles"
+  add_foreign_key "service_provider_profiles", "users"
+  add_foreign_key "service_requests", "service_categories"
+  add_foreign_key "service_requests", "service_provider_profiles"
+  add_foreign_key "service_requests", "users", column: "customer_id"
 end

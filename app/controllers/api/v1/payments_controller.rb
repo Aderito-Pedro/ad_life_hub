@@ -4,10 +4,10 @@ module Api
       include Authenticable
 
       def create
-        order = policy_scope(Order).find(params[:order_id])
-        authorize order, :pay?
+        payable = resolve_payable
+        authorize payable, :pay?
 
-        result = Payments::InitiatePayment.call(order: order)
+        result = Payments::InitiatePayment.call(payable: payable)
         Audit::RecordEvent.call(action: "payments.initiated", user: current_user, auditable: result[:payment], request: request)
 
         render json: {
@@ -15,7 +15,7 @@ module Api
           redirect_url: result[:redirect_url]
         }, status: :created
       rescue ActiveRecord::RecordNotFound
-        render json: { error: "Pedido não encontrado" }, status: :not_found
+        render json: { error: "Recurso não encontrado" }, status: :not_found
       rescue Payments::InitiatePayment::PaymentInProgressError => e
         render json: { error: e.message }, status: :conflict
       rescue ActiveRecord::RecordInvalid => e
@@ -23,15 +23,15 @@ module Api
       end
 
       def show
-        order = policy_scope(Order).find(params[:order_id])
-        authorize order, :show?
-        payment = order.payment
+        payable = resolve_payable
+        authorize payable, :show?
+        payment = payable.payment
 
-        return render(json: { error: "Nenhum pagamento encontrado para este pedido" }, status: :not_found) unless payment
+        return render(json: { error: "Nenhum pagamento encontrado" }, status: :not_found) unless payment
 
         render json: { payment: payment_payload(payment, include_history: true) }, status: :ok
       rescue ActiveRecord::RecordNotFound
-        render json: { error: "Pedido não encontrado" }, status: :not_found
+        render json: { error: "Recurso não encontrado" }, status: :not_found
       end
 
       def refund
@@ -50,10 +50,25 @@ module Api
 
       private
 
+      # `/orders/:order_id/payment` e `/service_requests/:service_request_id/payment`
+      # partilham este controlador — resolve qual dos dois parâmetros de rota
+      # está presente e devolve o "payable" correspondente, já filtrado por
+      # quem tem acesso (policy_scope).
+      def resolve_payable
+        if params[:order_id]
+          policy_scope(Order).find(params[:order_id])
+        elsif params[:service_request_id]
+          policy_scope(ServiceRequest).find(params[:service_request_id])
+        else
+          raise ActiveRecord::RecordNotFound
+        end
+      end
+
       def payment_payload(payment, include_history: false)
         payload = {
           id: payment.id,
-          order_id: payment.order_id,
+          payable_type: payment.payable_type,
+          payable_id: payment.payable_id,
           provider: payment.provider,
           status: payment.status,
           gateway_reference: payment.gateway_reference,

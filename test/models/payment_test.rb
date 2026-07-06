@@ -12,16 +12,16 @@ class PaymentTest < ActiveSupport::TestCase
     assert_equal 42.5, payment.amount
   end
 
-  test "invalid with a duplicate order_id" do
+  test "invalid with a duplicate payable" do
     order = orders(:one)
-    duplicate = Payment.new(order: order, provider: "gateway", currency: "AOA", status: "pending", amount: 10)
+    duplicate = Payment.new(payable: order, provider: "gateway", currency: "AOA", status: "pending", amount: 10)
 
     assert_not duplicate.valid?
-    assert_includes duplicate.errors[:order_id], "has already been taken"
+    assert_includes duplicate.errors[:payable_id], "has already been taken"
   end
 
   test "invalid with a negative amount" do
-    payment = Payment.new(order: orders(:two), amount: -1, currency: "AOA", status: "pending", provider: "gateway")
+    payment = Payment.new(payable: orders(:two), amount: -1, currency: "AOA", status: "pending", provider: "gateway")
     assert_not payment.valid?
     assert_includes payment.errors.attribute_names, :amount
   end

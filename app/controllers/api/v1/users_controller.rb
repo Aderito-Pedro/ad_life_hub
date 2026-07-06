@@ -34,7 +34,7 @@ module Api
       private
 
       def profile_params
-        params.require(:user).permit(:full_name, :phone)
+        params.require(:user).permit(:full_name, :phone, :avatar)
       end
 
       def user_payload(user)
@@ -45,7 +45,8 @@ module Api
           role: user.role,
           phone: user.phone,
           status: user.status,
-          created_at: user.created_at
+          created_at: user.created_at,
+          avatar_url: user.avatar.attached? ? url_for(user.avatar) : nil
         }
       end
     end

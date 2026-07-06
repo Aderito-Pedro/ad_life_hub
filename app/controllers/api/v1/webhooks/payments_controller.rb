@@ -16,7 +16,7 @@ module Api
 
           Audit::RecordEvent.call(
             action: "payments.#{transaction.status}",
-            user: transaction.payment.order.user,
+            user: transaction.payment.payable.billing_user,
             auditable: transaction.payment,
             metadata: { reference: transaction.reference },
             request: request

@@ -5,7 +5,7 @@ class OrderTest < ActiveSupport::TestCase
     order = Order.create!(user: users(:one), total_amount: 100)
 
     assert order.pending?
-    assert order.unpaid?
+    assert order.payment_unpaid?
   end
 
   test "invalid with a negative total_amount" do
@@ -32,6 +32,6 @@ class OrderTest < ActiveSupport::TestCase
 
     assert_nil OrderItem.find_by(id: order_item_id)
     assert_nil Delivery.find_by(order_id: order.id)
-    assert_nil Payment.find_by(order_id: order.id)
+    assert_nil Payment.find_by(payable_type: "Order", payable_id: order.id)
   end
 end

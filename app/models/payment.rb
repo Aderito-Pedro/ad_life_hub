@@ -1,5 +1,5 @@
 class Payment < ApplicationRecord
-  belongs_to :order
+  belongs_to :payable, polymorphic: true
   has_many :payment_transactions, dependent: :destroy
   has_one :refund, dependent: :destroy
 
@@ -7,7 +7,7 @@ class Payment < ApplicationRecord
   validates :amount, numericality: { greater_than_or_equal_to: 0 }
   validates :currency, presence: true
   validates :status, presence: true
-  validates :order_id, uniqueness: true
+  validates :payable_id, uniqueness: { scope: :payable_type }
 
   enum :status, {
     pending: "pending",
@@ -34,6 +34,6 @@ class Payment < ApplicationRecord
     self.provider ||= "gateway"
     self.status ||= "pending"
     self.currency ||= "AOA"
-    self.amount ||= order&.total_amount
+    self.amount ||= payable&.payment_amount
   end
 end

@@ -1,9 +1,17 @@
 class User < ApplicationRecord
+  include ImageAttachmentValidator
+
+  self.image_attachment_name = :avatar
+
   has_secure_password
   has_many :device_sessions, dependent: :destroy
   has_many :favorites, dependent: :destroy
   has_many :cart_items, dependent: :destroy
   has_many :orders, dependent: :destroy
+  has_one :service_provider_profile, dependent: :destroy
+  has_many :service_requests, foreign_key: :customer_id, inverse_of: :customer, dependent: :destroy
+  has_many :reviews, dependent: :destroy
+  has_one_attached :avatar
 
   enum :role, {
     customer: "customer",

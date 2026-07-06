@@ -44,11 +44,11 @@ module Payments
 
     def apply_to_payment!(transaction, new_status)
       payment = transaction.payment.lock!
-      order = payment.order.lock!
+      payable = payment.payable.lock!
 
       if new_status == "approved"
         payment.update!(status: "approved", approved_at: Time.current, gateway_reference: transaction.reference)
-        order.update!(payment_status: "paid", status: (order.pending? ? "paid" : order.status))
+        payable.mark_paid!
       else
         payment.update!(status: "failed")
       end

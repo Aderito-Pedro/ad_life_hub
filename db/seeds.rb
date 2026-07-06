@@ -7,3 +7,17 @@
 #   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
 #     MovieGenre.find_or_create_by!(name: genre_name)
 #   end
+
+[
+  { name: "Eletricista", icon: "⚡" },
+  { name: "Canalizador", icon: "🔧" },
+  { name: "Pedreiro", icon: "🧱" },
+  { name: "Advogado", icon: "⚖️" },
+  { name: "Médico", icon: "🩺" },
+  { name: "Professor", icon: "📚" },
+  { name: "Mecânico", icon: "🚗" }
+].each do |attributes|
+  ServiceCategory.find_or_create_by!(name: attributes[:name]) do |category|
+    category.icon = attributes[:icon]
+  end
+end

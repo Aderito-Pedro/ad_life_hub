@@ -43,6 +43,25 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Carlos Updated", JSON.parse(response.body)["user"]["full_name"]
   end
 
+  test "update accepts an avatar of an allowed content type" do
+    avatar = fixture_file_upload("test_product_image.png", "image/png")
+
+    patch api_v1_profile_url, params: { user: { avatar: avatar } }, headers: { "Authorization" => "Bearer #{@token}" }
+
+    assert_response :ok
+    assert @user.reload.avatar.attached?
+    assert_not_nil JSON.parse(response.body)["user"]["avatar_url"]
+  end
+
+  test "update rejects an avatar with a disallowed content type" do
+    file = fixture_file_upload("test_invalid_file.txt", "text/plain")
+
+    patch api_v1_profile_url, params: { user: { avatar: file } }, headers: { "Authorization" => "Bearer #{@token}" }
+
+    assert_response :unprocessable_entity
+    assert_not @user.reload.avatar.attached?
+  end
+
   test "change_password revokes other device sessions but keeps the current one" do
     other_session = Auth::RefreshTokenService.issue(user: @user)
 

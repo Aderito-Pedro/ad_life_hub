@@ -6,7 +6,7 @@ module Webhooks
       @user = User.create!(full_name: "Marta Dias", email: "marta.webhook@example.com", password: "Secret123!", password_confirmation: "Secret123!")
       @order = @user.orders.create!(status: "pending", payment_status: "unpaid", total_amount: 15_000, delivery_fee: 1_500, delivery_address: "Rua Teste 123")
       @gateway = Payments::Gateways::MockGateway.new
-      @initiation = Payments::InitiatePayment.call(order: @order, gateway: @gateway)
+      @initiation = Payments::InitiatePayment.call(payable: @order, gateway: @gateway)
     end
 
     test "confirms an approved payment and marks the order as paid" do
@@ -28,7 +28,7 @@ module Webhooks
         headers: { "X-Payment-Signature" => "forged", "Content-Type" => "application/json" }
 
       assert_response :unauthorized
-      assert @order.reload.unpaid?
+      assert @order.reload.payment_unpaid?
     end
 
     test "returns not found for an unknown provider" do

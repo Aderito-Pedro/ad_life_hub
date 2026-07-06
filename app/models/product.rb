@@ -1,7 +1,10 @@
 class Product < ApplicationRecord
+  include ImageAttachmentValidator
+
   belongs_to :category
   has_many :favorites, dependent: :destroy
   has_many :cart_items, dependent: :destroy
+  has_one_attached :image
 
   validates :name, presence: true, length: { minimum: 2, maximum: 120 }
   validates :slug, presence: true, uniqueness: { case_sensitive: false }

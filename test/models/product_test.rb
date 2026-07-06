@@ -50,4 +50,19 @@ class ProductTest < ActiveSupport::TestCase
     assert_includes scoped, same_category_product
     assert_not_includes scoped, other_product
   end
+
+  test "accepts an attached image of an allowed content type" do
+    product = Product.new(valid_attributes)
+    product.image.attach(io: File.open(Rails.root.join("test/fixtures/files/test_product_image.png")), filename: "product.png", content_type: "image/png")
+
+    assert product.valid?
+  end
+
+  test "rejects an attached image with a disallowed content type" do
+    product = Product.new(valid_attributes)
+    product.image.attach(io: File.open(Rails.root.join("test/fixtures/files/test_invalid_file.txt")), filename: "product.txt", content_type: "text/plain")
+
+    assert_not product.valid?
+    assert_includes product.errors.attribute_names, :image
+  end
 end
