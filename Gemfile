@@ -24,7 +24,7 @@ gem "jwt", "~> 2.8"
 gem "rack-cors", "~> 2.0"
 gem "pundit", "~> 2.0"
 gem "rack-attack", "~> 6.0"
-gem "pagy", "~> 9.0"
+gem "pagy", "~> 43.4"
 
 # Documentação OpenAPI/Swagger da API (ver docs/infra_empresarial.md)
 gem "rswag-api", "~> 2.17"
